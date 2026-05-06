@@ -58,6 +58,8 @@ extern float measured[2][POINTS_COUNT][2];
 #define CALSTAT_EX CALSTAT_ISOLN
 #define CALSTAT_APPLY (1<<8)
 #define CALSTAT_INTERPOLATED (1<<9)
+#define CALSTAT_ADAPTER_MEASURED (1<<10)
+#define CALSTAT_ADAPTER_APPLY (1<<11)
 
 #define ETERM_ED 0 /* error term directivity */
 #define ETERM_ES 1 /* error term source match */
@@ -81,6 +83,8 @@ extern float measured[2][POINTS_COUNT][2];
 
 void cal_collect(int type);
 void cal_done(void);
+void adapter_measure_open(void);
+void adapter_reset(void);
 
 #define MAX_FREQ_TYPE 5
 enum stimulus_type {

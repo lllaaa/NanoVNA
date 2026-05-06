@@ -1678,6 +1678,10 @@ draw_cal_status(void)
   for (i = 0; i < 5; i++, y+=FONT_GET_HEIGHT+1)
     if (cal_status & calibration_text[i].mask)
       ili9341_drawstring(&calibration_text[i].text, x, y);
+  if (cal_status & CALSTAT_ADAPTER_MEASURED) {
+    ili9341_drawstring("A", x, y);
+    y += FONT_GET_HEIGHT + 1;
+  }
 }
 
 // Draw battery level

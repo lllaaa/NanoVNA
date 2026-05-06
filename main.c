@@ -611,6 +611,9 @@ const int8_t bandwidth_accumerate_count[] = {
 
 float measured[2][POINTS_COUNT][2];
 
+static float adapter_delay[POINTS_COUNT];
+static float adapter_loss[POINTS_COUNT];
+
 static inline void
 dsp_start(int count)
 {
@@ -884,6 +887,9 @@ bool sweep(bool break_on_operation)
     if (cal_status & CALSTAT_APPLY)
       apply_error_term_at(i);
 
+    if (cal_status & CALSTAT_ADAPTER_APPLY)
+      apply_adapter_at(i);
+
     if (electrical_delay != 0)
       apply_edelay_at(i);
 
@@ -987,6 +993,10 @@ set_frequencies(uint32_t start, uint32_t stop, uint16_t points)
   // disable at out of sweep range
   for (; i < POINTS_COUNT; i++)
     frequencies[i] = 0;
+
+  if (cal_status & CALSTAT_ADAPTER_MEASURED) {
+    adapter_reset();
+  }
 }
 
 static void
@@ -1388,6 +1398,95 @@ cal_done(void)
   }
 
   cal_status |= CALSTAT_APPLY;
+  redraw_request |= REDRAW_CAL_STATUS;
+}
+
+void
+adapter_measure_open(void)
+{
+  ensure_edit_config();
+
+  if (!(cal_status & CALSTAT_APPLY)) {
+    return;
+  }
+
+  sweep(false);
+
+  int i;
+  int valid_count = 0;
+
+  for (i = 0; i < sweep_points; i++) {
+    float re = measured[0][i][0];
+    float im = measured[0][i][1];
+
+    float mag = vna_sqrtf(re * re + im * im);
+    float phase = atan2f(im, re);
+
+    if (mag < 0.3f) {
+      continue;
+    }
+
+    valid_count++;
+
+    adapter_loss[i] = mag;
+
+    if (frequencies[i] > 0) {
+      adapter_delay[i] = -phase / (4.0f * VNA_PI * frequencies[i]);
+    } else {
+      adapter_delay[i] = 0.0f;
+    }
+  }
+
+  if (valid_count < sweep_points / 2) {
+    cal_status &= ~(CALSTAT_ADAPTER_MEASURED | CALSTAT_ADAPTER_APPLY);
+    return;
+  }
+
+  cal_status |= CALSTAT_ADAPTER_MEASURED | CALSTAT_ADAPTER_APPLY;
+  redraw_request |= REDRAW_CAL_STATUS;
+}
+
+static void
+apply_adapter_at(int i)
+{
+  float mag = adapter_loss[i];
+  float delay = adapter_delay[i];
+
+  // S11 correction: round-trip through adapter
+  float w = 2.0f * VNA_PI * frequencies[i] * delay;
+  float c = vna_cosf(w);
+  float s = vna_sinf(w);
+
+  float real = measured[0][i][0];
+  float imag = measured[0][i][1];
+
+  if (mag > 0.01f) {
+    measured[0][i][0] = (real * c + imag * s) / mag;
+    measured[0][i][1] = (imag * c - real * s) / mag;
+  }
+
+  // S21 correction: one-way transmission through adapter
+  // Assume adapter is only on Port 1
+  float mag_s21 = vna_sqrtf(mag);
+  float delay_s21 = delay / 2.0f;
+
+  float w21 = 2.0f * VNA_PI * frequencies[i] * delay_s21;
+  float c21 = vna_cosf(w21);
+  float s21 = vna_sinf(w21);
+
+  float real21 = measured[1][i][0];
+  float imag21 = measured[1][i][1];
+
+  if (mag_s21 > 0.1f) {
+    measured[1][i][0] = (real21 * c21 + imag21 * s21) / mag_s21;
+    measured[1][i][1] = (imag21 * c21 - real21 * s21) / mag_s21;
+  }
+}
+
+void
+adapter_reset(void)
+{
+  cal_status &= ~(CALSTAT_ADAPTER_MEASURED | CALSTAT_ADAPTER_APPLY);
   redraw_request |= REDRAW_CAL_STATUS;
 }
 

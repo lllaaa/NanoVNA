@@ -464,6 +464,7 @@ menu_cal2_cb(int item, uint8_t data)
   switch (item) {
   case 2: // RESET
     cal_status = 0;
+    adapter_reset();
     break;
   case 3: // CORRECTION
     // toggle applying correction
@@ -473,6 +474,32 @@ menu_cal2_cb(int item, uint8_t data)
   draw_menu();
   draw_cal_status();
   //menu_move_back();
+}
+
+static void
+menu_adapter_cb(int item, uint8_t data)
+{
+  (void)data;
+  switch (item) {
+  case 0: // MEASURE OPEN
+    adapter_measure_open();
+    selection = item + 1;
+    draw_cal_status();
+    draw_menu();
+    break;
+  case 1: // APPLY ON/OFF
+    if (cal_status & CALSTAT_ADAPTER_MEASURED) {
+      cal_status ^= CALSTAT_ADAPTER_APPLY;
+      draw_cal_status();
+      draw_menu();
+    }
+    break;
+  case 2: // RESET
+    adapter_reset();
+    draw_cal_status();
+    draw_menu();
+    break;
+  }
 }
 
 static void
@@ -840,6 +867,14 @@ menu_marker_sel_cb(int item, uint8_t data)
   draw_menu();
 }
 
+static const menuitem_t menu_adapter[] = {
+  { MT_CALLBACK, 0, "\2MEASURE\0OPEN", menu_adapter_cb },
+  { MT_CALLBACK, 1, "APPLY", menu_adapter_cb },
+  { MT_CALLBACK, 2, "RESET", menu_adapter_cb },
+  { MT_CANCEL, 0, S_LARROW" BACK", NULL },
+  { MT_NONE, 0, NULL, NULL }
+};
+
 static const menuitem_t menu_calop[] = {
   { MT_CALLBACK, CAL_OPEN,  "OPEN",  menu_calop_cb },
   { MT_CALLBACK, CAL_SHORT, "SHORT", menu_calop_cb },
@@ -863,6 +898,7 @@ const menuitem_t menu_save[] = {
 
 const menuitem_t menu_cal[] = {
   { MT_SUBMENU,  0, "CALIBRATE", menu_calop },
+  { MT_SUBMENU,  0, "ADAPTER", menu_adapter },
   { MT_SUBMENU,  0, "SAVE", menu_save },
   { MT_CALLBACK, 0, "RESET", menu_cal2_cb },
   { MT_CALLBACK, 0, "CORRECTION", menu_cal2_cb },
