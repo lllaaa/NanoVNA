@@ -943,6 +943,10 @@ static void load_default_properties(void) {
   current_props._power     = SI5351_CLK_DRIVE_STRENGTH_AUTO;
   current_props._cal_power = SI5351_CLK_DRIVE_STRENGTH_AUTO;
   current_props._measure   = 0;
+#ifdef __S11_MU_MEASURE__
+  // MU measure defaults: manual geometry, N=1, R_wire=0 (rest zeroed by struct init)
+  current_props._mu_block.mu.n_turns = 1;
+#endif
 //This data not loaded by default
 //current_props._cal_data[5][POINTS_COUNT][2];
 //Checksum add on caldata_save
