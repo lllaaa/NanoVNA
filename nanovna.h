@@ -308,6 +308,7 @@ extern float measured[2][SWEEP_POINTS_MAX][2];
 #define CALSTAT_APPLY (1<<8)
 #define CALSTAT_INTERPOLATED (1<<9)
 #define CALSTAT_ENHANCED_RESPONSE (1<<10)
+#define CALSTAT_ADAPTER      (1<<11)
 
 #define ETERM_ED 0 /* error term directivity */
 #define ETERM_ES 1 /* error term source match */
@@ -323,6 +324,8 @@ extern float measured[2][SWEEP_POINTS_MAX][2];
 
 void cal_collect(uint16_t type);
 void cal_done(void);
+void adapter_collect_open(void);
+void adapter_reset(void);
 
 #define MAX_FREQ_TYPE 5
 enum stimulus_type {

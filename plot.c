@@ -1660,7 +1660,8 @@ static void draw_cal_status(void) {
     {'T', 0, CALSTAT_ET},
     {'t', 0, CALSTAT_THRU},
     {'X', 0, CALSTAT_EX},
-    {'E', 0, CALSTAT_ENHANCED_RESPONSE}
+    {'E', 0, CALSTAT_ENHANCED_RESPONSE},
+    {'A', 0, CALSTAT_ADAPTER}
   };
   for (i = 0; i < ARRAY_COUNT(calibration_text); i++)
     if (cal_status & calibration_text[i].mask)
