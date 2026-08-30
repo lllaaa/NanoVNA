@@ -1096,6 +1096,9 @@ static const struct {
 #ifdef __S11_RESONANCE_MEASURE__
   [MEASURE_S11_RESONANCE]= {MESAURE_S11, MEASURE_UPD_ALL,  draw_s11_resonance, prepare_s11_resonance},
 #endif
+#ifdef __S11_MU_MEASURE__
+  [MEASURE_S11_MU]      = {MESAURE_S11, MEASURE_UPD_SWEEP,  draw_mu, prepare_mu },
+#endif
 };
 
 static inline void measure_set_flag(uint8_t flag) {
@@ -1114,6 +1117,14 @@ void plot_set_measure_mode(uint8_t mode) {
   data_update = 0xFF;
   request_to_redraw(REDRAW_AREA);
 }
+
+#ifdef __S11_MU_MEASURE__
+// Re-run MU calculation with existing sweep data (after param change in menu)
+void mu_measure_refresh(void) {
+  measure_set_flag(MEASURE_UPD_SWEEP);
+  request_to_redraw(REDRAW_AREA);
+}
+#endif
 
 uint16_t plot_get_measure_channels(void) {
   return measure[current_props._measure].option;

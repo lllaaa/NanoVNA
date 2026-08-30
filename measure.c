@@ -788,5 +788,202 @@ static void prepare_s11_resonance(uint8_t type, uint8_t update_mask) {
                   STR_MEASURE_X + 3 * STR_MEASURE_WIDTH, STR_MEASURE_Y + (MEASURE_RESONANCE_COUNT + 1) * STR_MEASURE_HEIGHT);
 }
 #endif //__S11_RESONANCE_MEASURE__
+
+#ifdef __S11_MU_MEASURE__
+#include "mu_math.h"
+
+typedef struct {
+  float ae_m2;                    // effective cross-section area m^2
+  float le_m;                      // effective magnetic path length m
+  float srf;                       // self-resonant frequency Hz (0 = not detected)
+  float ham_mu_p[MU_HAM_BANDS];    // mu' per ham band
+  float ham_mu_dp[MU_HAM_BANDS];  // mu'' per ham band
+  uint8_t ham_valid[MU_HAM_BANDS];    // 0=invalid, 1=valid, 2=low confidence
+  uint8_t ham_in_range[MU_HAM_BANDS]; // band within sweep range?
+  int16_t n_suggest[MU_HAM_BANDS];    // suggested turns per band
+  float mu_est;                    // current mu' estimate (for N suggestion)
+  uint8_t srf_found;
+} mu_measure_t; // ~92 bytes, fits in 128B measure_memory
+
+static mu_measure_t *mu_m = (mu_measure_t *)measure_memory;
+
+static bool mu_params_valid(void) {
+  return mu_od_mm > mu_id_mm && mu_h_mm > 0.0f
+         && mu_n_turns >= 1 && mu_n_turns <= 99;
+}
+
+// Get S11 at arbitrary frequency (measure_get_value fails exactly at sweep endpoints)
+static bool mu_get_s11_at(freq_t f, float *out) {
+  if (f < frequency0 || f > frequency1) return false;
+  if (f == frequency0) {
+    out[0] = measured[0][0][0];
+    out[1] = measured[0][0][1];
+    return true;
+  }
+  if (f == frequency1) {
+    uint32_t i = sweep_points - 1;
+    out[0] = measured[0][i][0];
+    out[1] = measured[0][i][1];
+    return true;
+  }
+  return measure_get_value(0, f, out);
+}
+
+// Compute mu at the 6 ham band points from measured[0]
+static void mu_compute_bands(void) {
+  if (!(cal_status & CALSTAT_APPLY) || !mu_params_valid())
+    return;
+
+  float ae, le;
+  mu_geometry(mu_id_mm, mu_od_mm, mu_h_mm, &ae, &le);
+  mu_m->ae_m2 = ae;
+  mu_m->le_m  = le;
+
+  int n = mu_n_turns;
+  float rw = mu_r_wire;
+  float z0 = PORT_Z;
+
+  // Scan full band for SRF (first Im(Z) positive -> negative crossing)
+  mu_m->srf = 0.0f;
+  mu_m->srf_found = 0;
+  {
+    float prev_x = 0.0f;
+    float prev_f = 0.0f;
+    for (int i = 0; i < sweep_points; i++) {
+      float zr, zi;
+      mu_s11_to_z(measured[0][i][0], measured[0][i][1], z0, &zr, &zi);
+      if (i > 0 && prev_x > 0.0f && zi < 0.0f) {
+        float t = prev_x / (prev_x - zi);
+        mu_m->srf = prev_f + t * ((float)getFrequency(i) - prev_f);
+        mu_m->srf_found = 1;
+        break;
+      }
+      prev_x = zi;
+      prev_f = (float)getFrequency(i);
+    }
+  }
+
+  // Compute mu at the 6 ham band frequencies
+  for (int b = 0; b < MU_HAM_BANDS; b++) {
+    freq_t f_target = (freq_t)mu_ham_freqs[b];
+    mu_m->ham_in_range[b] = (f_target >= frequency0 && f_target <= frequency1);
+    mu_m->n_suggest[b] = 0;
+    if (!mu_m->ham_in_range[b]) {
+      mu_m->ham_valid[b] = 0;
+      continue;
+    }
+    if (mu_m->srf_found && (float)f_target > mu_m->srf) {
+      mu_m->ham_mu_p[b] = -1.0f;
+      mu_m->ham_mu_dp[b] = -1.0f;
+      mu_m->ham_valid[b] = 0;
+      continue;
+    }
+    float data[2];
+    if (!mu_get_s11_at(f_target, data)) {
+      mu_m->ham_valid[b] = 0;
+      continue;
+    }
+    float zr, zi;
+    mu_s11_to_z(data[0], data[1], z0, &zr, &zi);
+
+    // Confidence: pure-reactive loads always have |Gamma| ~= 1, so judge by
+    // |Z| distance to Z0 instead (S11 is most accurate near Z0)
+    float zmag2 = zr * zr + zi * zi;
+    uint8_t confidence = (zmag2 < 0.16f * z0 * z0 || zmag2 > 16.0f * z0 * z0) ? 2 : 1;
+
+    mu_from_z((float)f_target, zr, zi, rw, n, ae, le,
+              &mu_m->ham_mu_p[b], &mu_m->ham_mu_dp[b]);
+    mu_m->ham_valid[b] = (mu_m->ham_mu_p[b] > 0.0f) ? confidence : 0;
+  }
+
+  // mu_hat: geometric mean of mu' over valid bands; fallback to preset mu_i
+  float log_sum = 0.0f;
+  int valid_count = 0;
+  for (int b = 0; b < MU_HAM_BANDS; b++) {
+    if (mu_m->ham_valid[b] && mu_m->ham_mu_p[b] > 1.0f) {
+      log_sum += logf(mu_m->ham_mu_p[b]);
+      valid_count++;
+    }
+  }
+  if (valid_count > 0)
+    mu_m->mu_est = expf(log_sum / valid_count);
+  else if (mu_preset > 0 && mu_preset <= CORE_PRESETS_COUNT)
+    mu_m->mu_est = (float)core_presets[mu_preset - 1].mu_i;
+
+  // N suggestion (mu_est == 0 -> 0, nothing shown)
+  for (int b = 0; b < MU_HAM_BANDS; b++) {
+    if (mu_m->ham_in_range[b])
+      mu_m->n_suggest[b] = mu_suggest_turns(mu_ham_freqs[b],
+                                            mu_m->mu_est, ae, le, z0);
+  }
+}
+
+static void prepare_mu(uint8_t type, uint8_t update_mask) {
+  (void)type;
+  if (update_mask & MEASURE_UPD_SWEEP)
+    mu_compute_bands(); // cal/param checks done inside
+  invalidate_rect(STR_MEASURE_X, STR_MEASURE_Y,
+                  STR_MEASURE_X + 3 * STR_MEASURE_WIDTH,
+                  STR_MEASURE_Y + 8 * STR_MEASURE_HEIGHT);
+}
+
+static void draw_mu(int xp, int yp) {
+  if (!(cal_status & CALSTAT_APPLY)) {
+    cell_printf(xp, yp, "MU: calibrate first");
+    return;
+  }
+  if (!mu_params_valid()) {
+    cell_printf(xp, yp, "MU: set ID<OD, H>0, N");
+    cell_printf(xp, yp + STR_MEASURE_HEIGHT, "  (Measure menu)");
+    return;
+  }
+  const char *core_name = (mu_preset > 0 && mu_preset <= CORE_PRESETS_COUNT)
+                         ? core_presets[mu_preset - 1].name : "manual";
+  float ae, le;
+  mu_geometry(mu_id_mm, mu_od_mm, mu_h_mm, &ae, &le);
+  cell_printf(xp, yp, "MU N=%d Rw=%.2F" S_OHM " %s",
+              mu_n_turns, mu_r_wire, core_name);
+  yp += STR_MEASURE_HEIGHT;
+  cell_printf(xp, yp, "Ae=%.1Fmm2 le=%.1Fmm", ae * 1e6f, le * 1e3f);
+  if (mu_m->srf_found)
+    cell_printf(xp, yp, "SRF=%.1FMHz", mu_m->srf * 1e-6f);
+  yp += STR_MEASURE_HEIGHT;
+
+  for (int b = 0; b < MU_HAM_BANDS; b++) {
+    if (!mu_m->ham_in_range[b])
+      cell_printf(xp, yp, "@%-4s -- (out)", mu_ham_names[b]);
+    else if (mu_m->ham_valid[b] == 0)
+      cell_printf(xp, yp, "@%-4s  x (invalid)", mu_ham_names[b]);
+    else {
+      const char *conf = (mu_m->ham_valid[b] == 2) ? " *" : "";
+      cell_printf(xp, yp, "@%-4s u'=%5.0F u''=%4.1F%s",
+                  mu_ham_names[b],
+                  mu_m->ham_mu_p[b],
+                  mu_m->ham_mu_dp[b], conf);
+    }
+    yp += STR_MEASURE_HEIGHT;
+  }
+
+  // N suggestion line (only bands where suggestion differs from current N)
+  if (mu_m->mu_est > 0.0f) {
+    char buf[64];
+    int pos = 0, has = 0;
+    for (int b = 0; b < MU_HAM_BANDS; b++) {
+      if (mu_m->n_suggest[b] > 0 && mu_m->n_suggest[b] != mu_n_turns) {
+        pos += sprintf(buf + pos, "%s%s%s%dT",
+                       has ? " " : "Sug:",
+                       mu_ham_names[b], S_RARROW, mu_m->n_suggest[b]);
+        has = 1;
+        if (pos > 48) break;
+      }
+    }
+    if (has) {
+      yp += STR_MEASURE_HEIGHT;
+      cell_printf(xp, yp, "%s", buf);
+    }
+  }
+}
+#endif // __S11_MU_MEASURE__
+
 #pragma GCC pop_options
 #endif // __VNA_MEASURE_MODULE__
