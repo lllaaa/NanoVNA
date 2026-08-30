@@ -115,6 +115,8 @@
 #define __S11_CABLE_MEASURE__
 // Enable S11 resonance search option
 #define __S11_RESONANCE_MEASURE__
+// Enable S11 permeability (mu'/mu'') measure option
+#define __S11_MU_MEASURE__
 #endif
 
 /*
@@ -984,6 +986,9 @@ enum {
 #ifdef __S11_RESONANCE_MEASURE__
   MEASURE_S11_RESONANCE,
 #endif
+#ifdef __S11_MU_MEASURE__
+  MEASURE_S11_MU,
+#endif
   MEASURE_END
 };
 #endif
@@ -1029,6 +1034,31 @@ typedef struct config {
   uint32_t checksum;
 } config_t;
 
+#ifdef __S11_MU_MEASURE__
+// 环形磁芯型号预设 (数据源: toroids.info, 尺寸单位 0.1mm)
+typedef struct {
+    const char *name;       // "T37-0"
+    uint16_t id_mm_x10;     // 内径 x10
+    uint16_t od_mm_x10;     // 外径 x10
+    uint16_t h_mm_x10;      // 高度 x10
+    uint16_t mu_i;          // 初始磁导率 (由 AL 反推)
+} core_preset_t;
+
+// 型号库条目数 (必须与 ui.c 中 core_presets[] 保持一致!)
+#define CORE_PRESETS_COUNT 33
+extern const core_preset_t core_presets[];
+
+// 用户输入的磁芯参数 (持久化到 properties_t._reserved1)
+typedef struct {
+    uint16_t id_mm_x10;     // 内径 x10
+    uint16_t od_mm_x10;     // 外径 x10
+    uint16_t h_mm_x10;      // 高度 x10
+    uint16_t n_turns;       // 匝数 1-99
+    uint16_t r_wire_x100;   // 导线电阻 x100 (0.01 ohm)
+    uint16_t preset_idx;    // 0=manual, 1..CORE_PRESETS_COUNT
+} mu_config_t;
+#endif
+
 typedef struct properties {
   uint32_t magic;
   freq_t   _frequency0;          // sweep start frequency
@@ -1055,7 +1085,15 @@ typedef struct properties {
   float    _s21_offset;          // additional external attenuator for S21 measures
   float    _portz;               // Used for port-z renormalization
   float    _cal_load_r;          // Used as calibration standard LOAD R value (calculated in renormalization procedure)
-  uint32_t _reserved1[7];
+  union {
+    uint32_t _reserved1[7];
+#ifdef __S11_MU_MEASURE__
+    struct {
+      mu_config_t mu;        // 12 bytes
+      uint8_t  _mu_pad[16];  // padding to 28 bytes total
+    } _mu_block;
+#endif
+  };
   float    _cal_data[CAL_TYPE_COUNT][SWEEP_POINTS_MAX][2]; // Put at the end for faster access to others data from struct
   uint32_t checksum;
 } properties_t;
@@ -1353,6 +1391,15 @@ extern uint16_t lastsaveid;
 #define cal_power           current_props._cal_power
 #define cal_status          current_props._cal_status
 #define cal_data            current_props._cal_data
+#ifdef __S11_MU_MEASURE__
+#define mu_id_mm    (current_props._mu_block.mu.id_mm_x10 * 0.1f)
+#define mu_od_mm    (current_props._mu_block.mu.od_mm_x10 * 0.1f)
+#define mu_h_mm     (current_props._mu_block.mu.h_mm_x10 * 0.1f)
+#define mu_n_turns  current_props._mu_block.mu.n_turns
+#define mu_r_wire   (current_props._mu_block.mu.r_wire_x100 * 0.01f)
+#define mu_preset   current_props._mu_block.mu.preset_idx
+void mu_measure_refresh(void);
+#endif
 #define electrical_delayS11 current_props._electrical_delay[0]
 #define electrical_delayS21 current_props._electrical_delay[1]
 #define s21_offset          current_props._s21_offset
