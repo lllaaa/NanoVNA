@@ -1129,6 +1129,9 @@ void draw_all(void);
 void set_area_size(uint16_t w, uint16_t h);
 void plot_set_measure_mode(uint8_t mode);
 uint16_t plot_get_measure_channels(void);
+#ifdef __S11_MU_MEASURE__
+void mu_measure_refresh(void);
+#endif
 
 int distance_to_index(int8_t t, uint16_t idx, int16_t x, int16_t y);
 int search_nearest_index(int x, int y, int t);
@@ -1398,7 +1401,6 @@ extern uint16_t lastsaveid;
 #define mu_n_turns  current_props._mu_block.mu.n_turns
 #define mu_r_wire   (current_props._mu_block.mu.r_wire_x100 * 0.01f)
 #define mu_preset   current_props._mu_block.mu.preset_idx
-void mu_measure_refresh(void);
 #endif
 #define electrical_delayS11 current_props._electrical_delay[0]
 #define electrical_delayS21 current_props._electrical_delay[1]
