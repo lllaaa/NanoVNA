@@ -116,7 +116,8 @@
 // Enable S11 resonance search option
 #define __S11_RESONANCE_MEASURE__
 // Enable S11 permeability (mu'/mu'') measure option
-#define __S11_MU_MEASURE__
+// OFF: F072 RAM budget (de-embedding's adapter_data needs ~800B; enable together with adapter_data compaction)
+//#define __S11_MU_MEASURE__
 #endif
 
 /*
@@ -1214,7 +1215,7 @@ typedef uint8_t pixel_t;
 #define HEXRGB(hex)    ( (((hex)<<16)&0xE00000) | (((hex)<<11)&0x00E000) | (((hex)<<6)&0x0000C0) )
 #define LCD_PIXEL_SIZE        1
 // Cell size, depends from spi_buffer size, CELLWIDTH*CELLHEIGHT*sizeof(pixel) <= sizeof(spi_buffer)
-#define CELLWIDTH  (64/DISPLAY_CELL_BUFFER_COUNT)
+#define CELLWIDTH  (48/DISPLAY_CELL_BUFFER_COUNT)
 #define CELLHEIGHT (64)
 #endif
 
@@ -1228,7 +1229,7 @@ typedef uint16_t pixel_t;
 #define HEXRGB(hex) ( (((hex)>>3)&0x001c00) | (((hex)>>5)&0x0000f8) | (((hex)<<16)&0xf80000) | (((hex)<<13)&0x00e000) )
 #define LCD_PIXEL_SIZE        2
 // Cell size, depends from spi_buffer size, CELLWIDTH*CELLHEIGHT*sizeof(pixel) <= sizeof(spi_buffer)
-#define CELLWIDTH  (64/DISPLAY_CELL_BUFFER_COUNT)
+#define CELLWIDTH  (48/DISPLAY_CELL_BUFFER_COUNT)
 #define CELLHEIGHT (32)
 #endif
 
@@ -1363,8 +1364,8 @@ void     lcd_set_flip(bool flip);
 #include "../FatFs/diskio.h"
 
 // Buffers for SD card use spi_buffer
-#if SPI_BUFFER_SIZE < 2048
-#error "SPI_BUFFER_SIZE for SD card support need size >= 2048"
+#if SPI_BUFFER_SIZE < 1536
+#error "SPI_BUFFER_SIZE for SD card support need size >= 1536"
 #else
 // Fat file system work area (at the end of spi_buffer)
 #define fs_volume    (FATFS *)(((uint8_t*)(&spi_buffer[SPI_BUFFER_SIZE])) - sizeof(FATFS))
