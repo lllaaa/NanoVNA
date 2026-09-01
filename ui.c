@@ -765,6 +765,21 @@ static UI_FUNCTION_CALLBACK(menu_cal_reset_cb) {
   request_to_redraw(REDRAW_CAL_STATUS);
 }
 
+static UI_FUNCTION_ADV_CALLBACK(menu_adapter_open_acb) {
+  (void)data;
+  if (b) {
+    if (cal_status & CALSTAT_ADAPTER) b->icon = BUTTON_ICON_CHECK;
+    return;
+  }
+  last_button = 0;
+  adapter_collect_open();
+}
+
+static UI_FUNCTION_CALLBACK(menu_adapter_reset_cb) {
+  (void)data;
+  adapter_reset();
+}
+
 static UI_FUNCTION_ADV_CALLBACK(menu_cal_range_acb) {
   (void)data;
   bool calibrated = cal_status & (CALSTAT_ES|CALSTAT_ER|CALSTAT_ET|CALSTAT_ED|CALSTAT_EX|CALSTAT_OPEN|CALSTAT_SHORT|CALSTAT_THRU);
@@ -2059,6 +2074,8 @@ const menuitem_t menu_cal[] = {
   { MT_CALLBACK,     0, "RESET",         menu_cal_reset_cb },
   { MT_ADV_CALLBACK, 0, "APPLY",         menu_cal_apply_acb },
   { MT_ADV_CALLBACK, 0, "ENHANCED\nRESPONSE", menu_cal_enh_acb},
+  { MT_ADV_CALLBACK, 0, "ADAPTER\nOPEN", menu_adapter_open_acb },
+  { MT_CALLBACK,     0, "ADAPTER\nRESET", menu_adapter_reset_cb },
 #ifdef __VNA_Z_RENORMALIZATION__
   { MT_ADV_CALLBACK, KM_CAL_LOAD_R, "STANDARD\nLOAD R " R_LINK_COLOR "%bF" S_OHM, menu_keyboard_acb},
 #endif
