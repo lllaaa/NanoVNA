@@ -24,7 +24,7 @@ USE_OPT+= -ffast-math -fsingle-precision-constant
 # additional size optimisations (also give small speedup)
 USE_OPT+= -fno-reorder-blocks
 # small size optimisations (slowdown code)
-#USE_OPT+= -fno-jump-tables -fno-move-loop-invariants
+USE_OPT+= -fno-jump-tables -fno-move-loop-invariants
 
 
 # C specific options here (added to USE_OPT).

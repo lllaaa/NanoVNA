@@ -2349,45 +2349,20 @@ const menuitem_t menu_measure_resonance[] = {
 // 型号预设库 (数据源: toroids.info, 2026-08 逐条核实)
 // 尺寸单位 0.1mm (x10 存储); mu_i 由页面 AL 按 μᵢ = AL·lₑ/(μ₀·Aₑ) 反推
 const core_preset_t core_presets[] = {
-  // name,       ID_x10, OD_x10, H_x10, mu_i
-  // --- 小磁芯 (索引 1..12) ---
+  // name,      ID_x10, OD_x10, H_x10, mu_i
   {"T25-2",   31,  65, 24,    9679},
-  {"T30-2",   38,  78, 33,    9723},
   {"T30-6",   38,  78, 33,    8140},
-  {"T30-10",  38,  78, 33,    5653},
-  {"T30-17",  38,  78, 33,    3618},
   {"T37-0",   52,  95, 33,    1286},
-  {"T37-1",   52,  95, 33,   20997},
-  {"T37-2",   52,  95, 33,   10499},
-  {"T37-6",   52,  95, 33,    7874},
   {"T37-10",  52,  95, 33,    6562},
   {"T37-17",  52,  95, 33,    3937},
   {"T44-2",   58, 112, 40,   10180},
-  // --- 中磁芯 (索引 13..27) ---
   {"T50-1",   77, 127, 48,   21118},
   {"T50-2",   77, 127, 48,   10348},
-  {"T50-3",   77, 127, 48,   36957},
   {"T50-6",   77, 127, 48,    8447},
   {"T50-10",  77, 127, 48,    6547},
-  {"T50-17",  77, 127, 48,    3801},
-  {"T68-1",   94, 175, 48,   19768},
-  {"T68-2",   94, 175, 48,    9798},
   {"T68-6",   94, 175, 48,    8079},
-  {"T68-7",   94, 175, 48,    8938},
-  {"T68-10",  94, 175, 48,    5501},
-  {"T80-2",  126, 202, 64,    9345},
   {"T80-6",  126, 202, 64,    7646},
-  {"T80-10", 126, 202, 64,    5437},
-  {"T80-17", 126, 202, 64,    3738},
-  // --- 大磁芯 (索引 28..33) ---
-  {"T94-2",  142, 239, 79,   10415},
-  {"T94-6",  142, 239, 79,    8679},
-  {"T94-10", 142, 239, 79,    7191},
-  {"T106-2", 145, 269, 111,  10151},
-  {"T106-6", 145, 269, 111,   8723},
-  {"T106-17",145, 269, 111,   3835},
 };
-static const uint16_t core_presets_count = sizeof(core_presets) / sizeof(core_presets[0]); // = CORE_PRESETS_COUNT
 
 // 选中预设: data = core_presets 的 1-based 索引
 static UI_FUNCTION_CALLBACK(mu_preset_select) {
@@ -2407,58 +2382,27 @@ static UI_FUNCTION_CALLBACK(mu_clear_preset) {
   mu_measure_refresh();
 }
 
-// 型号预设分 3 个子菜单 (UI 菜单无滚动, MENU_BUTTON_MAX=16)
-static const menuitem_t menu_mu_presets_s[] = {
-  { MT_CALLBACK, 1,  "T25-2",   mu_preset_select },
-  { MT_CALLBACK, 2,  "T30-2",   mu_preset_select },
-  { MT_CALLBACK, 3,  "T30-6",   mu_preset_select },
-  { MT_CALLBACK, 4,  "T30-10",  mu_preset_select },
-  { MT_CALLBACK, 5,  "T30-17",  mu_preset_select },
-  { MT_CALLBACK, 6,  "T37-0",   mu_preset_select },
-  { MT_CALLBACK, 7,  "T37-1",   mu_preset_select },
-  { MT_CALLBACK, 8,  "T37-2",   mu_preset_select },
-  { MT_CALLBACK, 9,  "T37-6",   mu_preset_select },
-  { MT_CALLBACK, 10, "T37-10",  mu_preset_select },
-  { MT_CALLBACK, 11, "T37-17",  mu_preset_select },
-  { MT_CALLBACK, 12, "T44-2",   mu_preset_select },
-  { MT_NEXT, 0, NULL, menu_back }
-};
-
-static const menuitem_t menu_mu_presets_m[] = {
-  { MT_CALLBACK, 13, "T50-1",   mu_preset_select },
-  { MT_CALLBACK, 14, "T50-2",   mu_preset_select },
-  { MT_CALLBACK, 15, "T50-3",   mu_preset_select },
-  { MT_CALLBACK, 16, "T50-6",   mu_preset_select },
-  { MT_CALLBACK, 17, "T50-10",  mu_preset_select },
-  { MT_CALLBACK, 18, "T50-17",  mu_preset_select },
-  { MT_CALLBACK, 19, "T68-1",   mu_preset_select },
-  { MT_CALLBACK, 20, "T68-2",   mu_preset_select },
-  { MT_CALLBACK, 21, "T68-6",   mu_preset_select },
-  { MT_CALLBACK, 22, "T68-7",   mu_preset_select },
-  { MT_CALLBACK, 23, "T68-10",  mu_preset_select },
-  { MT_CALLBACK, 24, "T80-2",   mu_preset_select },
-  { MT_CALLBACK, 25, "T80-6",   mu_preset_select },
-  { MT_CALLBACK, 26, "T80-10",  mu_preset_select },
-  { MT_CALLBACK, 27, "T80-17",  mu_preset_select },
-  { MT_NEXT, 0, NULL, menu_back }
-};
-
-static const menuitem_t menu_mu_presets_l[] = {
-  { MT_CALLBACK, 28, "T94-2",    mu_preset_select },
-  { MT_CALLBACK, 29, "T94-6",    mu_preset_select },
-  { MT_CALLBACK, 30, "T94-10",   mu_preset_select },
-  { MT_CALLBACK, 31, "T106-2",   mu_preset_select },
-  { MT_CALLBACK, 32, "T106-6",   mu_preset_select },
-  { MT_CALLBACK, 33, "T106-17",  mu_preset_select },
+// menu labels reuse the names stored in core_presets[] (saves flash)
+static const menuitem_t menu_mu_presets[] = {
+  { MT_CALLBACK, 1,  &core_presets[0].name,  mu_preset_select },
+  { MT_CALLBACK, 2,  &core_presets[1].name,  mu_preset_select },
+  { MT_CALLBACK, 3,  &core_presets[2].name,  mu_preset_select },
+  { MT_CALLBACK, 4,  &core_presets[3].name,  mu_preset_select },
+  { MT_CALLBACK, 5,  &core_presets[4].name,  mu_preset_select },
+  { MT_CALLBACK, 6,  &core_presets[5].name,  mu_preset_select },
+  { MT_CALLBACK, 7,  &core_presets[6].name,  mu_preset_select },
+  { MT_CALLBACK, 8,  &core_presets[7].name,  mu_preset_select },
+  { MT_CALLBACK, 9,  &core_presets[8].name,  mu_preset_select },
+  { MT_CALLBACK, 10, &core_presets[9].name,  mu_preset_select },
+  { MT_CALLBACK, 11, &core_presets[10].name, mu_preset_select },
+  { MT_CALLBACK, 12, &core_presets[11].name, mu_preset_select },
   { MT_NEXT, 0, NULL, menu_back }
 };
 
 const menuitem_t menu_measure_mu[] = {
   { MT_ADV_CALLBACK, MEASURE_NONE,   "OFF",         menu_measure_acb },
   { MT_ADV_CALLBACK, MEASURE_S11_MU, "MU\n (S11)",  menu_measure_acb },
-  { MT_SUBMENU,      0,              "CORES\n <T50",    (const void*)menu_mu_presets_s },
-  { MT_SUBMENU,      0,              "CORES\n T50-T80", (const void*)menu_mu_presets_m },
-  { MT_SUBMENU,      0,              "CORES\n >T80",    (const void*)menu_mu_presets_l },
+  { MT_SUBMENU,      0,              "CORES",          (const void*)menu_mu_presets },
   { MT_CALLBACK,     0,              "MANUAL (clear)",   mu_clear_preset },
   { MT_ADV_CALLBACK, KM_MU_ID,       "CORE ID (mm)\n "  R_LINK_COLOR "%b.2F", menu_keyboard_acb },
   { MT_ADV_CALLBACK, KM_MU_OD,       "CORE OD (mm)\n "  R_LINK_COLOR "%b.2F", menu_keyboard_acb },
@@ -3208,39 +3152,29 @@ UI_KEYBOARD_CALLBACK(input_cable_len) {
 #endif
 
 #ifdef __S11_MU_MEASURE__
-UI_KEYBOARD_CALLBACK(input_mu_id) {
-  (void)data;
-  if (b) { b->p1.f = mu_id_mm; return; }
+UI_KEYBOARD_CALLBACK(input_mu) {
+  if (data == KM_MU_N) {
+    if (b) { b->p1.u = mu_n_turns; return; }
+    uint16_t v = keyboard_get_uint();
+    if (v >= 1 && v <= 99) { current_props._mu_block.mu.n_turns = v; mu_measure_refresh(); }
+    return;
+  }
+  if (b) {
+    b->p1.f = (data == KM_MU_ID)   ? mu_id_mm
+             : (data == KM_MU_OD)   ? mu_od_mm
+             : (data == KM_MU_H)    ? mu_h_mm
+             :                        mu_r_wire;
+    return;
+  }
   float v = keyboard_get_float();
-  if (v > 0.0f && v < 200.0f) { current_props._mu_block.mu.id_mm_x10 = (uint16_t)(v * 10.0f + 0.5f); mu_measure_refresh(); }
-}
-
-UI_KEYBOARD_CALLBACK(input_mu_od) {
-  (void)data;
-  if (b) { b->p1.f = mu_od_mm; return; }
-  float v = keyboard_get_float();
-  if (v > 0.0f && v < 500.0f) { current_props._mu_block.mu.od_mm_x10 = (uint16_t)(v * 10.0f + 0.5f); mu_measure_refresh(); }
-}
-
-UI_KEYBOARD_CALLBACK(input_mu_h) {
-  (void)data;
-  if (b) { b->p1.f = mu_h_mm; return; }
-  float v = keyboard_get_float();
-  if (v > 0.0f && v < 100.0f) { current_props._mu_block.mu.h_mm_x10 = (uint16_t)(v * 10.0f + 0.5f); mu_measure_refresh(); }
-}
-
-UI_KEYBOARD_CALLBACK(input_mu_n) {
-  (void)data;
-  if (b) { b->p1.u = mu_n_turns; return; }
-  uint16_t v = keyboard_get_uint();
-  if (v >= 1 && v <= 99) { current_props._mu_block.mu.n_turns = v; mu_measure_refresh(); }
-}
-
-UI_KEYBOARD_CALLBACK(input_mu_rwire) {
-  (void)data;
-  if (b) { b->p1.f = mu_r_wire; return; }
-  float v = keyboard_get_float();
-  if (v >= 0.0f && v < 100.0f) { current_props._mu_block.mu.r_wire_x100 = (uint16_t)(v * 100.0f + 0.5f); mu_measure_refresh(); }
+  float vmax = (data == KM_MU_OD) ? 500.0f : (data == KM_MU_H) ? 100.0f : 200.0f;
+  if (v <= 0.0f || v >= vmax) return;
+  uint16_t scaled = (uint16_t)(v * (data == KM_MU_RWIRE ? 100.0f : 10.0f) + 0.5f);
+  if (data == KM_MU_ID)      current_props._mu_block.mu.id_mm_x10 = scaled;
+  else if (data == KM_MU_OD) current_props._mu_block.mu.od_mm_x10 = scaled;
+  else if (data == KM_MU_H)  current_props._mu_block.mu.h_mm_x10 = scaled;
+  else                       current_props._mu_block.mu.r_wire_x100 = scaled;
+  mu_measure_refresh();
 }
 #endif
 
@@ -3364,11 +3298,11 @@ const keypads_list keypads_mode_tbl[KM_NONE] = {
 [KM_MEASURE_R]       = {KEYPAD_UFLOAT, 0,             "MEASURE Rl",         input_measure_r}, // CH0 port impedance in Om
 #endif
 #ifdef __S11_MU_MEASURE__
-[KM_MU_ID]           = {KEYPAD_UFLOAT, 0,             "CORE ID (mm)",       input_mu_id    },
-[KM_MU_OD]           = {KEYPAD_UFLOAT, 0,             "CORE OD (mm)",       input_mu_od    },
-[KM_MU_H]            = {KEYPAD_UFLOAT, 0,             "CORE H (mm)",        input_mu_h     },
-[KM_MU_N]            = {KEYPAD_UFLOAT, 0,             "TURNS (1-99)",       input_mu_n     },
-[KM_MU_RWIRE]        = {KEYPAD_UFLOAT, 0,             "R_WIRE (ohm)",       input_mu_rwire },
+[KM_MU_ID]           = {KEYPAD_UFLOAT, 0,             "CORE ID (mm)",       input_mu       },
+[KM_MU_OD]           = {KEYPAD_UFLOAT, 0,             "CORE OD (mm)",       input_mu       },
+[KM_MU_H]            = {KEYPAD_UFLOAT, 0,             "CORE H (mm)",        input_mu       },
+[KM_MU_N]            = {KEYPAD_UFLOAT, 0,             "TURNS (1-99)",       input_mu       },
+[KM_MU_RWIRE]        = {KEYPAD_UFLOAT, 0,             "R_WIRE (ohm)",       input_mu       },
 #endif
 #ifdef __VNA_Z_RENORMALIZATION__
 [KM_Z_PORT]          = {KEYPAD_UFLOAT, 0,             "PORT Z 50" S_RARROW, input_portz    }, // Port Z renormalization impedance
