@@ -927,6 +927,29 @@ static void prepare_mu(uint8_t type, uint8_t update_mask) {
                   STR_MEASURE_Y + 8 * STR_MEASURE_HEIGHT);
 }
 
+// Minimal string appenders: avoid pulling in libc printf machinery (flash)
+static int mu_append(char *dst, int pos, const char *s) {
+  while (*s)
+    dst[pos++] = *s++;
+  return pos;
+}
+
+static int mu_append_int(char *dst, int pos, int v) {
+  char tmp[4];
+  int n = 0;
+  if (v <= 0) {
+    dst[pos++] = '0';
+    return pos;
+  }
+  while (v) {
+    tmp[n++] = '0' + (v % 10);
+    v /= 10;
+  }
+  while (n)
+    dst[pos++] = tmp[--n];
+  return pos;
+}
+
 static void draw_mu(int xp, int yp) {
   if (!(cal_status & CALSTAT_APPLY)) {
     cell_printf(xp, yp, "MU: calibrate first");
@@ -966,18 +989,21 @@ static void draw_mu(int xp, int yp) {
 
   // N suggestion line (only bands where suggestion differs from current N)
   if (mu_m->mu_est > 0.0f) {
-    char buf[64];
+    char buf[56];
     int pos = 0, has = 0;
     for (int b = 0; b < MU_HAM_BANDS; b++) {
       if (mu_m->n_suggest[b] > 0 && mu_m->n_suggest[b] != mu_n_turns) {
-        pos += sprintf(buf + pos, "%s%s%s%dT",
-                       has ? " " : "Sug:",
-                       mu_ham_names[b], S_RARROW, mu_m->n_suggest[b]);
+        pos = mu_append(buf, pos, has ? " " : "Sug:");
+        pos = mu_append(buf, pos, mu_ham_names[b]);
+        pos = mu_append(buf, pos, S_RARROW);
+        pos = mu_append_int(buf, pos, mu_m->n_suggest[b]);
+        pos = mu_append(buf, pos, "T");
         has = 1;
         if (pos > 48) break;
       }
     }
     if (has) {
+      buf[pos] = 0;
       yp += STR_MEASURE_HEIGHT;
       cell_printf(xp, yp, "%s", buf);
     }
