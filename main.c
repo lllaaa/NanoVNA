@@ -125,10 +125,6 @@ uint8_t sweep_mode = SWEEP_ENABLE;
 static uint16_t p_sweep = 0;
 // Sweep measured data
 float measured[2][SWEEP_POINTS_MAX][2];
-static float adapter_data[SWEEP_POINTS_MAX][2];
-static freq_t adapter_frequency0;
-static freq_t adapter_frequency1;
-static uint16_t adapter_sweep_points;
 
 #undef VERSION
 #define VERSION "1.2.50"
@@ -1092,7 +1088,6 @@ extern uint16_t timings[16];
 #define SWEEP_APPLY_CALIBRATION     (1<< 5)
 #define SWEEP_USE_INTERPOLATION     (1<< 6)
 #define SWEEP_USE_RENORMALIZATION   (1<< 7)
-#define SWEEP_APPLY_ADAPTER         (1<< 8)
 
 static uint16_t get_sweep_mask(void){
   uint16_t ch_mask = 0;
@@ -1123,12 +1118,6 @@ static uint16_t get_sweep_mask(void){
   if (electrical_delayS11)               ch_mask|= SWEEP_APPLY_EDELAY_S11;
   if (electrical_delayS21)               ch_mask|= SWEEP_APPLY_EDELAY_S21;
   if (s21_offset)                        ch_mask|= SWEEP_APPLY_S21_OFFSET;
-  if ((cal_status & CALSTAT_APPLY) && (cal_status & CALSTAT_ADAPTER)) {
-    if (adapter_sweep_points != sweep_points || adapter_frequency0 != frequency0 || adapter_frequency1 != frequency1)
-      cal_status &= ~CALSTAT_ADAPTER;
-    else
-      ch_mask|= SWEEP_APPLY_ADAPTER;
-  }
   return ch_mask;
 }
 
@@ -1191,17 +1180,6 @@ static bool sweep(bool break_on_operation, uint16_t mask)
       (*sample_func)(&data[0]);             // calculate reflection coefficient
       if (mask & SWEEP_APPLY_CALIBRATION)   // Apply calibration
         apply_CH0_error_term(data, c_data);
-      if (mask & SWEEP_APPLY_ADAPTER) {
-        float ar = adapter_data[p_sweep][0];
-        float ai = adapter_data[p_sweep][1];
-        float sq = ar*ar + ai*ai;
-        if (sq > 1e-12f) {
-          float re = data[0];
-          float im = data[1];
-          data[0] = (re*ar + im*ai) / sq;
-          data[1] = (im*ar - re*ai) / sq;
-        }
-      }
     }
     // CH1:TRANSMISSION, reset and begin measure
     if (mask & SWEEP_CH1_MEASURE) {
@@ -1980,39 +1958,6 @@ cal_done(void)
   cal_status|= CALSTAT_APPLY;
   lastsaveid = NO_SAVE_SLOT;
   request_to_redraw(REDRAW_BACKUP | REDRAW_CAL_STATUS);
-}
-
-void
-adapter_collect_open(void)
-{
-  if (!(cal_status & CALSTAT_APPLY))
-    return;
-
-  uint8_t bw = config._bandwidth;
-  if (bw < BANDWIDTH_100)
-    config._bandwidth = BANDWIDTH_100;
-
-  // Measure S11 with calibration applied, but without electrical delay
-  sweep(false, SWEEP_CH0_MEASURE | SWEEP_APPLY_CALIBRATION);
-
-  // Copy measured data as adapter reference
-  memcpy(adapter_data, measured[0], sizeof(measured[0]));
-  adapter_frequency0 = frequency0;
-  adapter_frequency1 = frequency1;
-  adapter_sweep_points = sweep_points;
-
-  config._bandwidth = bw;
-  // Clear manual electrical delay on S11 since adapter de-embedding replaces it
-  electrical_delayS11 = 0.0f;
-  cal_status |= CALSTAT_ADAPTER;
-  request_to_redraw(REDRAW_CAL_STATUS);
-}
-
-void
-adapter_reset(void)
-{
-  cal_status &= ~CALSTAT_ADAPTER;
-  request_to_redraw(REDRAW_CAL_STATUS);
 }
 
 static void cal_interpolate(int idx, freq_t f, float data[CAL_TYPE_COUNT][2]){
